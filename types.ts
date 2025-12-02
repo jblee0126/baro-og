@@ -6,7 +6,9 @@ export enum TaskStatus {
   SENT = 'SENT',
   FEEDBACK = 'FEEDBACK',
   DONE = 'DONE',
-  CANCELLED = 'CANCELLED'
+  CANCELLED = 'CANCELLED',
+  DELETED = 'DELETED',
+  ARCHIVED = 'ARCHIVED'
 }
 
 export enum Priority {
@@ -15,7 +17,7 @@ export enum Priority {
   LOW = 'LOW'
 }
 
-export type ViewMode = 'BOARD' | 'GEMINI' | 'INSIGHT' | 'SETTINGS';
+export type ViewMode = 'BOARD' | 'GEMINI' | 'INSIGHT' | 'SETTINGS' | 'TRASH' | 'ADMIN';
 
 export interface User {
   id: string;
@@ -67,10 +69,12 @@ export interface Task {
   dueDate: string; // ISO string
   assigneeId: string;
   requesterId: string;
+  createdBy: string; // Auth UID
   subtasks: Subtask[];
+  tags?: string[];
   aiAnalysis?: AIAnalysis;
-  createdAt?: number; // Added for DB sorting
-  updatedAt?: number; // Added for DB syncing
+  createdAt?: any; 
+  updatedAt?: any; 
   styleTag?: string; // Added for AI Draft UI context
 }
 
@@ -79,4 +83,24 @@ export interface ChatMessage {
   role: 'user' | 'model';
   content: string;
   timestamp: number;
+}
+
+export type ActivityType = 'CREATE' | 'UPDATE' | 'DELETE' | 'STATUS_CHANGE';
+
+export interface ActivityChange {
+  field: string;
+  oldValue: any;
+  newValue: any;
+}
+
+export interface ActivityLog {
+  id?: string;
+  action: ActivityType;
+  taskId: string;
+  taskTitle: string;
+  userId: string;
+  userName?: string; 
+  timestamp: any;
+  details?: string;
+  changes?: ActivityChange[]; // Added: Stores field-level changes
 }

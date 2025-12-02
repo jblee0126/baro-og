@@ -31,6 +31,14 @@ export const AVAILABLE_MODELS: GeminiModel[] = [
   }
 ];
 
+// --- Organization Structure ---
+export const ORGANIZATION: Record<string, string[]> = {
+  'AD 본부': ['PM1 팀', 'PM2 팀', 'PM3 팀'],
+  'SI 본부': ['1팀', '2팀'],
+  '경영지원실': [],
+  '개발실': []
+};
+
 // --- UI Constants ---
 export const UI_TEXTS = {
   NEW_TASK_TITLE: '새로운 업무 요청',

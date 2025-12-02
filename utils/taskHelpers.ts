@@ -7,7 +7,12 @@ interface FilterOptions {
   query: string;
   priority: Priority | 'ALL';
   onlyMyTasks: boolean;
-  currentUserId: string;
+  currentUserId?: string; 
+  selectedTags?: string[]; 
+  // Added fields for organization filter
+  filterDivision?: string;
+  filterTeam?: string;
+  usersMap?: Record<string, { division?: string; team?: string; name: string }>;
 }
 
 export const getSortedAndFilteredTasks = (
@@ -23,7 +28,8 @@ export const getSortedAndFilteredTasks = (
     result = result.filter(t => 
       t.title.toLowerCase().includes(lowerQ) || 
       t.description.toLowerCase().includes(lowerQ) ||
-      t.product.toLowerCase().includes(lowerQ)
+      t.product.toLowerCase().includes(lowerQ) ||
+      (t.tags && t.tags.some(tag => tag.toLowerCase().includes(lowerQ))) // Also search in tags
     );
   }
 
@@ -31,8 +37,30 @@ export const getSortedAndFilteredTasks = (
     result = result.filter(t => t.priority === filters.priority);
   }
 
-  if (filters.onlyMyTasks) {
-    result = result.filter(t => t.assigneeId === filters.currentUserId);
+  if (filters.onlyMyTasks && filters.currentUserId) {
+    result = result.filter(t => t.createdBy === filters.currentUserId || t.assigneeId === filters.currentUserId);
+  }
+
+  if (filters.selectedTags && filters.selectedTags.length > 0) {
+    result = result.filter(t => 
+      t.tags && filters.selectedTags!.every(selectedTag => t.tags!.includes(selectedTag))
+    );
+  }
+
+  // Organization Filter (Division & Team)
+  if (filters.usersMap && (filters.filterDivision || filters.filterTeam)) {
+      result = result.filter(t => {
+          const creator = filters.usersMap![t.createdBy];
+          
+          if (!creator) {
+              return false; 
+          }
+
+          const matchDivision = !filters.filterDivision || creator.division === filters.filterDivision;
+          const matchTeam = !filters.filterTeam || creator.team === filters.filterTeam;
+
+          return matchDivision && matchTeam;
+      });
   }
 
   // 2. Sort

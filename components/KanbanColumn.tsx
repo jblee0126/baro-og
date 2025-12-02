@@ -7,6 +7,7 @@ interface KanbanColumnProps {
   label: string;
   dotColor: string;
   tasks: Task[];
+  usersMap: Record<string, { name: string; photoURL?: string }>; // Updated usersMap type
   draggedTaskId: string | null;
   dragOverColumn: TaskStatus | null;
   onTaskClick: (task: Task) => void;
@@ -16,6 +17,7 @@ interface KanbanColumnProps {
   onDragLeave: () => void;
   onDrop: (e: React.DragEvent, status: TaskStatus) => void;
   onDeleteTask: (taskId: string) => void;
+  onArchiveTask: (taskId: string) => void;
 }
 
 export const KanbanColumn: React.FC<KanbanColumnProps> = ({
@@ -23,6 +25,7 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
   label,
   dotColor,
   tasks,
+  usersMap,
   draggedTaskId,
   dragOverColumn,
   onTaskClick,
@@ -32,6 +35,7 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
   onDragLeave,
   onDrop,
   onDeleteTask,
+  onArchiveTask,
 }) => {
   const isDragOver = dragOverColumn === id;
 
@@ -64,18 +68,24 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
             <span className="text-xs">업무 없음</span>
           </div>
         ) : (
-          tasks.map((task, index) => (
-            <TaskCard
-              key={task.id}
-              task={task}
-              index={index}
-              draggedTaskId={draggedTaskId}
-              onClick={onTaskClick}
-              onDragStart={onDragStart}
-              onDragEnd={onDragEnd}
-              onDelete={onDeleteTask}
-            />
-          ))
+          tasks.map((task, index) => {
+              const creator = usersMap[task.createdBy || task.assigneeId || ''];
+              return (
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  creatorName={creator ? creator.name : 'U'}
+                  creatorPhotoURL={creator?.photoURL}
+                  index={index}
+                  draggedTaskId={draggedTaskId}
+                  onClick={onTaskClick}
+                  onDragStart={onDragStart}
+                  onDragEnd={onDragEnd}
+                  onDelete={onDeleteTask}
+                  onArchive={task.status === TaskStatus.DONE ? onArchiveTask : undefined}
+                />
+              );
+          })
         )}
 
         {isDragOver && tasks.length === 0 && (

@@ -55,7 +55,18 @@ import {
   ExternalLink,
   CheckSquare,
   FileCode,
-  Square
+  Square,
+  LogOut,
+  Eye,
+  EyeOff,
+  UserCog,
+  Hash,
+  Tag,
+  Archive,
+  ShieldCheck,
+  FileClock,
+  Save,
+  RefreshCw
 } from 'lucide-react';
 
 export { 
@@ -114,5 +125,16 @@ export {
   ExternalLink,
   CheckSquare,
   FileCode,
-  Square
+  Square,
+  LogOut,
+  Eye,
+  EyeOff,
+  UserCog,
+  Hash,
+  Tag,
+  Archive,
+  ShieldCheck,
+  FileClock,
+  Save,
+  RefreshCw
 };

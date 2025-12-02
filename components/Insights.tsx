@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Task, TaskStatus, Priority } from '../types';
-import { MOCK_USERS } from '../constants';
+import { taskService } from '../services/taskService';
+import { getAllUsers, UserData } from '../services/authService';
 import { getWeeklyInsight } from '../services/geminiService';
 import { 
   TrendingUp, 
@@ -13,13 +14,35 @@ import {
   Users 
 } from './Icons';
 
-interface InsightsProps {
-  tasks: Task[];
-}
-
-export const Insights: React.FC<InsightsProps> = ({ tasks }) => {
+export const Insights: React.FC = () => {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [usersMap, setUsersMap] = useState<Record<string, string>>({});
   const [insight, setInsight] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  
+  useEffect(() => {
+    const fetchData = async () => {
+        try {
+            const [fetchedTasks, fetchedUsers] = await Promise.all([
+                taskService.getAllTasks(),
+                getAllUsers()
+            ]);
+            
+            setTasks(fetchedTasks);
+
+            // Create UID -> Name map
+            const map: Record<string, string> = {};
+            fetchedUsers.forEach(u => {
+                if (u.uid) map[u.uid] = u.name || u.email.split('@')[0];
+            });
+            setUsersMap(map);
+
+        } catch (error) {
+            console.error("Failed to load data for insights", error);
+        }
+    };
+    fetchData();
+  }, []);
 
   const now = Date.now();
   const oneDay = 24 * 60 * 60 * 1000;
@@ -68,21 +91,27 @@ export const Insights: React.FC<InsightsProps> = ({ tasks }) => {
       : 0;
 
 
-  // --- 2. Charts Data ---
+  // --- 2. Charts Data (Use User Name instead of ID) ---
   
-  // Assignee Workload
   const assigneeCounts = tasks.reduce((acc, task) => {
-    const assignee = MOCK_USERS.find(u => u.id === task.assigneeId);
-    const name = assignee ? assignee.name : '미지정';
+    // Use createdBy as the assignee for now (as per previous logic)
+    // Map ID to Name using usersMap
+    const uid = task.createdBy || task.assigneeId || 'unknown';
+    const name = usersMap[uid] || '미지정';
     acc[name] = (acc[name] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
 
   const maxWorkload = Math.max(...(Object.values(assigneeCounts) as number[]), 1);
-  const busiestMember = Object.entries(assigneeCounts).sort((a,b) => b[1] - a[1])[0]?.[0] || '특정 팀원';
+  const busiestMember = Object.entries(assigneeCounts).sort((a,b) => b[1] - a[1])[0]?.[0] || '팀원';
 
   // --- 3. AI Insight Generation ---
   useEffect(() => {
+    if (tasks.length === 0) {
+        setIsLoading(false);
+        return;
+    }
+
     const fetchInsight = async () => {
       setIsLoading(true);
       try {
@@ -136,7 +165,7 @@ export const Insights: React.FC<InsightsProps> = ({ tasks }) => {
           {/* Card 2: Weekly Velocity */}
           <StatCard 
             title="Weekly Velocity" 
-            value={`${thisWeekDone} tasks`} 
+            value={`${thisWeekDone} 건`} 
             subText="이번 주 완료"
             icon={<Zap className="w-5 h-5" />}
             iconBg="bg-gray-900"
@@ -239,13 +268,13 @@ export const Insights: React.FC<InsightsProps> = ({ tasks }) => {
                   <h3 className="text-lg font-bold text-gray-800">팀원별 업무량 (Workload)</h3>
               </div>
               
-              <div className="flex-1 flex items-end justify-around gap-4 pb-2 min-h-[200px]">
+              <div className="flex-1 flex items-end justify-around gap-4 pb-4 min-h-[200px]">
                   {Object.entries(assigneeCounts).map(([name, count]) => {
                       const heightPercent = ((count as number) / maxWorkload) * 100;
                       const displayHeight = Math.max(heightPercent, 5); 
                       
                       return (
-                          <div key={name} className="flex flex-col items-center gap-3 w-full group cursor-default">
+                          <div key={name} className="flex flex-col items-center gap-3 w-16 group cursor-default">
                               <div className="relative w-full max-w-[40px] flex items-end justify-center h-[180px] bg-gray-50 rounded-t-lg overflow-hidden">
                                   <div 
                                       className="w-full bg-[#306364]/80 group-hover:bg-[#306364] transition-all duration-500 rounded-t-lg relative group-hover:shadow-lg"
@@ -256,7 +285,11 @@ export const Insights: React.FC<InsightsProps> = ({ tasks }) => {
                                     {count as number}
                                   </span>
                               </div>
-                              <span className="text-[11px] font-medium text-gray-500 truncate w-full text-center px-1" title={name}>
+                              <span 
+                                className="text-[11px] font-medium text-gray-500 text-center leading-tight w-full break-keep whitespace-normal" 
+                                style={{ wordBreak: "keep-all" }}
+                                title={name}
+                              >
                                 {name}
                               </span>
                           </div>
@@ -347,3 +380,5 @@ const StatCard: React.FC<StatCardProps> = ({
         </div>
     </div>
 );
+
+export default Insights;

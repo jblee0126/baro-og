@@ -265,12 +265,6 @@ export const GeminiPage: React.FC = () => {
                         </div>
                     )}
                 </div>
-
-                <div className="flex items-center gap-2">
-                     <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center text-gray-600 text-xs font-bold">
-                        U
-                     </div>
-                </div>
             </div>
 
             {/* --- Chat Area --- */}
@@ -439,3 +433,5 @@ export const GeminiPage: React.FC = () => {
         </div>
     );
 };
+
+export default GeminiPage;

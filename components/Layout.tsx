@@ -1,26 +1,52 @@
-
 import React from 'react';
-import { ViewMode } from '../types';
-import { LayoutDashboard, Search, Sparkles, ListTodo, Bot, BarChart3, Settings } from './Icons';
+import { NavLink, Outlet } from 'react-router-dom';
+import { LayoutDashboard, Sparkles, Bot, BarChart3, Settings, Archive, ShieldCheck } from './Icons';
+import { UserMenu } from './auth/UserMenu';
+import { useAuth } from '../contexts/AuthContext';
 
-interface LayoutProps { 
-    children: React.ReactNode; 
-    currentView: ViewMode; 
-    onNavigate: (view: ViewMode) => void; 
+interface NavButtonProps {
+    icon: React.ReactNode;
+    label: string;
+    to?: string;
+    onClick?: () => void;
 }
 
-const NavButton = ({ icon, label, active, onClick }: { icon: React.ReactNode, label: string, active?: boolean, onClick?: () => void }) => (
-  <button 
-    onClick={onClick}
-    className={`w-full flex items-center justify-center lg:justify-start px-4 py-3 rounded-full transition-all duration-200 group relative
-    ${active ? 'bg-blue-100/50 text-blue-700 font-medium' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900'}`}
-  >
-     {React.cloneElement(icon as React.ReactElement<any>, { className: `w-5 h-5 ${active ? 'text-blue-600' : 'text-gray-400 group-hover:text-gray-600'}` })}
-     <span className="ml-3 text-sm">{label}</span>
-  </button>
-);
+const NavButton: React.FC<NavButtonProps> = ({ icon, label, to, onClick }) => {
+    const baseClass = "w-full flex items-center justify-center lg:justify-start px-4 py-3 rounded-full transition-all duration-200 group relative";
+    const activeClass = "bg-blue-100/50 text-blue-700 font-medium";
+    const inactiveClass = "text-gray-500 hover:bg-gray-100 hover:text-gray-900";
 
-export const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigate }) => {
+    if (to) {
+        return (
+            <NavLink
+                to={to}
+                className={({ isActive }) => `${baseClass} ${isActive ? activeClass : inactiveClass}`}
+            >
+                {({ isActive }) => (
+                    <>
+                         {React.cloneElement(icon as React.ReactElement<any>, { className: `w-5 h-5 ${isActive ? 'text-blue-600' : 'text-gray-400 group-hover:text-gray-600'}` })}
+                         <span className="ml-3 text-sm">{label}</span>
+                    </>
+                )}
+            </NavLink>
+        );
+    }
+    
+    return (
+      <button 
+        onClick={onClick}
+        className={`${baseClass} ${inactiveClass}`}
+      >
+         {React.cloneElement(icon as React.ReactElement<any>, { className: "w-5 h-5 text-gray-400 group-hover:text-gray-600" })}
+         <span className="ml-3 text-sm">{label}</span>
+      </button>
+    );
+};
+
+
+export const Layout: React.FC = () => {
+  const { userProfile } = useAuth(); // Get userProfile
+
   return (
     <div className="min-h-screen flex font-sans bg-white text-gray-900">
       {/* Sidebar */}
@@ -35,33 +61,43 @@ export const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigat
           <NavButton 
               icon={<BarChart3 />} 
               label="인사이트" 
-              active={currentView === 'INSIGHT'} 
-              onClick={() => onNavigate('INSIGHT')}
+              to="/insights"
           />
           <NavButton 
               icon={<LayoutDashboard />} 
               label="보드" 
-              active={currentView === 'BOARD'} 
-              onClick={() => onNavigate('BOARD')}
+              to="/"
           />
           <NavButton 
               icon={<Bot />} 
               label="Gemini Pro" 
-              active={currentView === 'GEMINI'} 
-              onClick={() => onNavigate('GEMINI')}
+              to="/gemini"
           />
+          <NavButton 
+              icon={<Archive />} 
+              label="보관함" 
+              to="/trash"
+          />
+          
           <div className="pt-4 pb-2">
                <div className="h-px bg-gray-200 mx-2"></div>
           </div>
-          <NavButton icon={<ListTodo />} label="내 업무" />
-          <NavButton icon={<Search />} label="검색" />
           
           <div className="pt-2"></div>
+          
+          {/* Admin Menu - Only visible to admins */}
+          {userProfile?.isAdmin && (
+              <NavButton 
+                  icon={<ShieldCheck />} 
+                  label="관리자" 
+                  to="/admin"
+              />
+          )}
+          
           <NavButton 
               icon={<Settings />} 
               label="설정" 
-              active={currentView === 'SETTINGS'} 
-              onClick={() => onNavigate('SETTINGS')}
+              to="/settings"
           />
         </nav>
 
@@ -84,11 +120,16 @@ export const Layout: React.FC<LayoutProps> = ({ children, currentView, onNavigat
 
       {/* Main Content */}
       <main className="flex-1 ml-20 lg:ml-64 flex flex-col h-screen overflow-hidden relative">
-          {currentView === 'BOARD' && (
-              <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-50 rounded-full blur-3xl opacity-60 -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
-          )}
-          {children}
+          {/* Top Bar for User Menu - z-index increased */}
+          <div className="absolute top-4 right-8 z-[30]">
+            <UserMenu />
+          </div>
+
+          <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-50 rounded-full blur-3xl opacity-60 -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
+          <Outlet />
       </main>
     </div>
   );
 };
+
+export default Layout;

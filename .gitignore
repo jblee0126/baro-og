@@ -1,0 +1,16 @@
+
+# Dependencies
+/node_modules
+
+# Firebase
+.firebase
+
+# IDE
+.idx
+.vscode
+
+# Build output
+/dist
+
+# Environment variables
+.env

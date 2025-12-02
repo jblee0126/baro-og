@@ -2,7 +2,7 @@
 
 > **Note**: This document is auto-generated from source code (`services/prompts.ts`). Do not edit manually.
 
-Last Updated: 11/22/2025, 5:03:00 PM
+Last Updated: 12/1/2025, 6:59:40 AM
 
 ---
 

@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Task, Subtask, Resource, Priority, ChatMessage } from '../types';
 import { 
@@ -13,10 +12,13 @@ import {
 import { 
     LayoutDashboard, ListTodo, BrainCircuit, CheckCircle2, 
     BookOpen, Code2, AlertCircle, X, Loader2, PenLine, 
-    Calendar, User, Trash2, Wand2, Sparkles, MessageSquare, CheckSquare, Square
+    Calendar, User, Trash2, Wand2, Sparkles, MessageSquare, CheckSquare, Square, Hash // ✅ 여기에 Hash 추가
 } from './Icons';
 import { UI_TEXTS } from '../constants';
 import { DraftView, ChatView } from './AIViews';
+import { useAuth } from '../contexts/AuthContext';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../services/firebase';
 
 // --- Props ---
 interface AIModalProps {
@@ -64,6 +66,7 @@ const ContentHeader = ({ title, action }: { title: string, action?: React.ReactN
 // --- Main Modal Component ---
 
 export const AIModal: React.FC<AIModalProps> = ({ task, isOpen, onClose, onUpdateTask, onCreateTask, onDeleteTask }) => {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<TabType>('DETAILS');
   const [isLoading, setIsLoading] = useState(false);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -80,6 +83,11 @@ export const AIModal: React.FC<AIModalProps> = ({ task, isOpen, onClose, onUpdat
 
   // Local task state
   const [localTask, setLocalTask] = useState<Task>(task);
+  const [tagInput, setTagInput] = useState(''); // ✅ 이 줄을 추가하세요 (태그 입력값 저장)
+  
+  // Task Creator Info
+  const [creatorName, setCreatorName] = useState<string>('Unknown');
+  const [creatorPhotoURL, setCreatorPhotoURL] = useState<string | undefined>(undefined); // ✅ 이 줄 추가
 
   useEffect(() => {
     if (isOpen) {
@@ -93,11 +101,34 @@ export const AIModal: React.FC<AIModalProps> = ({ task, isOpen, onClose, onUpdat
             setDraftInput('');
             setDraftResults(null);
             setSelectedDraftIndex(null);
+            // If new task, creator is current user
+            setCreatorName(user?.displayName || user?.email?.split('@')[0] || 'Me');
         } else {
             setActiveTab('DETAILS');
+            // Fetch creator info
+            fetchCreatorInfo(task.createdBy);
         }
     }
-  }, [isOpen, task.id]);
+  }, [isOpen, task.id, user]);
+
+  const fetchCreatorInfo = async (uid: string) => {
+      if (!uid) return;
+      try {
+          const userDoc = await getDoc(doc(db, 'users', uid));
+          if (userDoc.exists()) {
+              const userData = userDoc.data();
+              setCreatorName(userData.name || userData.email?.split('@')[0] || 'Unknown');
+              setCreatorPhotoURL(userData.photoURL); // ✅ 추가: 사진 정보 저장
+          } else {
+              setCreatorName('Unknown User');
+              setCreatorPhotoURL(undefined); // ✅ 추가: 사진 정보 초기화
+          }
+      } catch (error) {
+          console.error("Error fetching creator info:", error);
+          setCreatorName('Unknown');
+          setCreatorPhotoURL(undefined); // ✅ 추가: 에러 시 초기화
+      }
+  };
 
   if (!isOpen) return null;
 
@@ -107,6 +138,22 @@ export const AIModal: React.FC<AIModalProps> = ({ task, isOpen, onClose, onUpdat
       const updated = { ...localTask, [field]: value };
       setLocalTask(updated);
       onUpdateTask(updated);
+  };
+
+    const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && tagInput.trim()) {
+      e.preventDefault();
+      const currentTags = localTask.tags || [];
+      if (!currentTags.includes(tagInput.trim())) {
+        handleUpdateField('tags', [...currentTags, tagInput.trim()]);
+      }
+      setTagInput('');
+    }
+  };
+
+  const handleRemoveTag = (tagToRemove: string) => {
+    const currentTags = localTask.tags || [];
+    handleUpdateField('tags', currentTags.filter(tag => tag !== tagToRemove));
   };
 
   const handleAIAction = async (actionType: 'STRATEGY' | 'DOD' | 'SOLUTION' | 'RESOURCES') => {
@@ -219,9 +266,10 @@ export const AIModal: React.FC<AIModalProps> = ({ task, isOpen, onClose, onUpdat
                                     onChange={(e) => handleUpdateField('status', e.target.value)}
                                     className="bg-transparent text-sm font-bold text-gray-700 outline-none cursor-pointer w-full"
                                 >
-                                    <option value="REQUESTED">REQUESTED</option>
-                                    <option value="WIP">IN PROGRESS</option>
-                                    <option value="DONE">DONE</option>
+                                    <option value="REQUESTED">요청됨</option>
+                                    <option value="WIP">진행 중</option>
+                                    <option value="CHECKED">검토/승인</option>
+                                    <option value="DONE">완료</option>
                                 </select>
                             </div>
                         </div>
@@ -240,11 +288,30 @@ export const AIModal: React.FC<AIModalProps> = ({ task, isOpen, onClose, onUpdat
                                 </select>
                             </div>
                         </div>
-                         <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-                            <span className="text-xs font-bold text-gray-400 uppercase">담당자</span>
+                        <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+                            <span className="text-xs font-bold text-gray-400 uppercase">담당자(작성자)</span>
                             <div className="mt-2 flex items-center gap-2">
-                                <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center text-[10px] font-bold text-gray-500">ME</div>
-                                <span className="text-sm font-bold text-gray-700">홍길동</span>
+                                {/* ✅ 수정 시작: 이미지가 있으면 보여주고, 없으면 숨김 */}
+                                {creatorPhotoURL ? (
+                                    <img 
+                                        src={creatorPhotoURL} 
+                                        alt={creatorName} 
+                                        className="w-6 h-6 rounded-full object-cover border border-gray-200"
+                                        onError={(e) => {
+                                            e.currentTarget.style.display='none';
+                                            e.currentTarget.nextElementSibling?.classList.remove('hidden');
+                                        }}
+                                    />
+                                ) : null}
+                                {/* ✅ 수정 끝 */}
+                                
+                                {/* ✅ 수정 시작: 이미지가 있으면 hidden 클래스 추가 */}
+                                <div className={`w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center text-[10px] font-bold text-gray-500 ${creatorPhotoURL ? 'hidden' : ''}`}>
+                                     {creatorName.charAt(0).toUpperCase()}
+                                </div>
+                                {/* ✅ 수정 끝 */}
+
+                                <span className="text-sm font-bold text-gray-700 truncate">{creatorName}</span>
                             </div>
                         </div>
                          <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
@@ -270,6 +337,33 @@ export const AIModal: React.FC<AIModalProps> = ({ task, isOpen, onClose, onUpdat
                                 rows={8}
                             />
                             <PenLine className="absolute top-4 right-4 w-4 h-4 text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"/>
+                        </div>
+                     </div>
+                     <div>
+                        <h3 className="text-lg font-bold text-gray-900 mb-4">태그</h3>
+                        <div className="flex flex-wrap gap-2 mb-3">
+                            {localTask.tags?.map((tag, index) => (
+                                <span key={index} className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                    #{tag}
+                                    <button 
+                                        onClick={() => handleRemoveTag(tag)}
+                                        className="ml-2 text-blue-400 hover:text-blue-600 focus:outline-none"
+                                    >
+                                        <X className="w-3 h-3" />
+                                    </button>
+                                </span>
+                            ))}
+                        </div>
+                        <div className="relative">
+                            <Hash className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                            <input 
+                                type="text"
+                                value={tagInput}
+                                onChange={(e) => setTagInput(e.target.value)}
+                                onKeyDown={handleAddTag}
+                                placeholder="태그 입력 후 Enter..."
+                                className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-100 rounded-xl focus:ring-2 focus:ring-blue-100 focus:border-blue-200 outline-none transition-all text-sm"
+                            />
                         </div>
                      </div>
                 </div>
@@ -462,7 +556,7 @@ export const AIModal: React.FC<AIModalProps> = ({ task, isOpen, onClose, onUpdat
                                 <PenLine className="absolute top-2 right-0 w-5 h-5 text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
                             </div>
 
-                            <div className="mb-8 relative group h-[calc(100%-100px)]">
+                            <div className="relative group flex-1 min-h-[200px] mb-6">
                                 <textarea 
                                     value={localTask.description}
                                     onChange={(e) => handleUpdateField('description', e.target.value)}
@@ -470,6 +564,34 @@ export const AIModal: React.FC<AIModalProps> = ({ task, isOpen, onClose, onUpdat
                                     placeholder={UI_TEXTS.NEW_TASK_DESC_PLACEHOLDER}
                                 />
                             </div>
+
+                                                        {/* ✅ 추가됨: 태그 입력 섹션 */}
+                             <div className="mb-2">
+                                <div className="flex flex-wrap gap-2 mb-2">
+                                    {localTask.tags?.map((tag, index) => (
+                                        <span key={index} className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-white border border-gray-200 text-gray-600 shadow-sm">
+                                            #{tag}
+                                            <button 
+                                                onClick={() => handleRemoveTag(tag)}
+                                                className="ml-1.5 text-gray-400 hover:text-red-500 focus:outline-none"
+                                            >
+                                                <X className="w-3 h-3" />
+                                            </button>
+                                        </span>
+                                    ))}
+                                </div>
+                                <div className="relative group">
+                                    <Hash className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                                    <input 
+                                        type="text"
+                                        value={tagInput}
+                                        onChange={(e) => setTagInput(e.target.value)}
+                                        onKeyDown={handleAddTag}
+                                        placeholder="태그 입력 (Enter)"
+                                        className="w-full pl-9 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-200 outline-none transition-all placeholder:text-gray-400"
+                                    />
+                                </div>
+                             </div>
                         </div>
 
                          <div className="p-6 border-t border-gray-100 bg-white/50">
